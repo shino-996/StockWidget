@@ -28,8 +28,8 @@ import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import okhttp3.Call
 import java.util.concurrent.Executors
-import java.util.concurrent.Future
 
 private const val MAX_SELECTED = 3
 
@@ -49,8 +49,7 @@ class MainActivity : AppCompatActivity() {
     private val resultsAdapter = SearchResultAdapter(results, ::bindResult)
     private val executor = Executors.newFixedThreadPool(2)
     private val handler = Handler(Looper.getMainLooper())
-    private var searchTask: Future<*>? = null
-    private var searchFailed = false
+    private var searchCall: Call? = null
     private lateinit var drag: ItemTouchHelper
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -307,67 +306,58 @@ class MainActivity : AppCompatActivity() {
         val resultsCard = findViewById<View>(R.id.results_card)
         val resultsCount = findViewById<TextView>(R.id.tv_results_count)
 
-        val search = object : Runnable {
-            override fun run() {
-                val query = input.text.toString().trim()
-                if (query.isEmpty()) return
-                searchTask?.cancel(true)
-                searchTask = executor.submit {
-                    val outcome = SinaFinanceApi.searchStocks(query)
-                    runOnUiThread {
-                        if (!isDestroyed && input.text.toString().trim() == query) {
-                            showOutcome(outcome, statusContainer, progress, status, resultsHeader, resultsCard, resultsCount)
+        val searchBox = findViewById<View>(R.id.search_box)
+
+        fun render(outcome: SearchOutcome? = null, loading: Boolean = false) {
+            val success = outcome as? SearchOutcome.Success
+            results.clear()
+            results.addAll(success?.results.orEmpty())
+            resultsAdapter.notifyDataSetChanged()
+            resultsHeader.isVisible = results.isNotEmpty()
+            resultsCard.isVisible = results.isNotEmpty()
+            resultsCount.text = getString(R.string.search_results_count, results.size)
+
+            val retryable = outcome == SearchOutcome.NetworkError || success?.partial == true
+            val message = when {
+                loading -> R.string.searching
+                outcome == SearchOutcome.NetworkError -> R.string.search_failed_retry
+                success?.partial == true -> R.string.search_partial_retry
+                success != null && results.isEmpty() -> R.string.no_search_results
+                else -> null
+            }
+            statusContainer.isVisible = message != null
+            progress.isVisible = loading
+            status.text = message?.let { getString(it) }
+            val color = if (retryable) R.color.color_accent else R.color.color_text_secondary
+            status.setTextColor(ContextCompat.getColor(this, color))
+            status.isClickable = retryable
+            status.isFocusable = retryable
+            if (outcome != null) reveal(searchBox)
+        }
+
+        val search = Runnable {
+            when (val query = MarketSearch.parse(input.text.toString())) {
+                is SearchQuery.Local -> render(SearchOutcome.Success(query.results))
+                is SearchQuery.Remote -> {
+                    render(loading = true)
+                    searchCall = SinaFinanceApi.search(query) { call, outcome ->
+                        runOnUiThread {
+                            // 相同文本也可能被重新输入或重试，只接受本次请求的结果。
+                            if (isDestroyed || call !== searchCall) return@runOnUiThread
+                            searchCall = null
+                            render(outcome)
                         }
                     }
                 }
             }
         }
 
-        fun showStatus(message: String, loading: Boolean, retryable: Boolean) {
-            searchFailed = retryable
-            statusContainer.isVisible = true
-            progress.isVisible = loading
-            status.text = message
-            status.setTextColor(
-                ContextCompat.getColor(
-                    this,
-                    if (retryable) R.color.color_accent else R.color.color_text_secondary
-                )
-            )
-            status.isClickable = retryable
-            status.isFocusable = retryable
-            reveal(statusContainer)
-        }
-
-        fun showLoading() {
-            searchFailed = false
-            results.clear()
-            resultsAdapter.notifyDataSetChanged()
-            resultsHeader.isVisible = false
-            resultsCard.isVisible = false
-            showStatus(getString(R.string.searching), loading = true, retryable = false)
-        }
-
-        fun showIdle() {
-            searchFailed = false
-            results.clear()
-            resultsAdapter.notifyDataSetChanged()
-            statusContainer.isVisible = false
-            progress.isVisible = false
-            resultsHeader.isVisible = false
-            resultsCard.isVisible = false
-        }
-
         fun schedule(delay: Long) {
             handler.removeCallbacks(search)
-            searchTask?.cancel(true)
-            val query = input.text.toString().trim()
-            if (query.isEmpty()) {
-                showIdle()
-                return
-            }
-            showLoading()
-            handler.postDelayed(search, delay)
+            searchCall?.cancel()
+            searchCall = null
+            render()
+            if (input.text.isNotBlank()) handler.postDelayed(search, delay)
         }
 
         input.doAfterTextChanged { text ->
@@ -386,74 +376,21 @@ class MainActivity : AppCompatActivity() {
                 false
             }
         }
-        status.setOnClickListener {
-            if (searchFailed) schedule(0)
-        }
+        status.setOnClickListener { if (status.isClickable) schedule(0) }
     }
 
     private fun reveal(target: View) {
         val scroll = findViewById<NestedScrollView>(R.id.scroll_container)
         val gap = (12 * resources.displayMetrics.density).toInt()
-        target.doOnLayout {
+        scroll.doOnLayout {
             scroll.smoothScrollTo(0, maxOf(0, target.top - gap))
-        }
-    }
-
-    private fun showOutcome(
-        outcome: SearchOutcome,
-        statusContainer: View,
-        progress: View,
-        status: TextView,
-        resultsHeader: View,
-        resultsCard: View,
-        resultsCount: TextView
-    ) {
-        results.clear()
-        when (outcome) {
-            is SearchOutcome.NetworkError -> {
-                searchFailed = true
-                resultsAdapter.notifyDataSetChanged()
-                resultsHeader.isVisible = false
-                resultsCard.isVisible = false
-                statusContainer.isVisible = true
-                progress.isVisible = false
-                status.text = getString(R.string.search_failed_retry)
-                status.setTextColor(ContextCompat.getColor(this, R.color.color_accent))
-                status.isClickable = true
-                status.isFocusable = true
-                reveal(statusContainer)
-            }
-
-            is SearchOutcome.Success -> {
-                results.addAll(outcome.results)
-                resultsAdapter.notifyDataSetChanged()
-                if (results.isEmpty()) {
-                    searchFailed = false
-                    resultsHeader.isVisible = false
-                    resultsCard.isVisible = false
-                    statusContainer.isVisible = true
-                    progress.isVisible = false
-                    status.text = getString(R.string.no_search_results)
-                    status.setTextColor(ContextCompat.getColor(this, R.color.color_text_secondary))
-                    status.isClickable = false
-                    status.isFocusable = false
-                    reveal(statusContainer)
-                } else {
-                    searchFailed = false
-                    statusContainer.isVisible = false
-                    progress.isVisible = false
-                    resultsHeader.isVisible = true
-                    resultsCard.isVisible = true
-                    resultsCount.text = getString(R.string.search_results_count, results.size)
-                    reveal(resultsHeader)
-                }
-            }
         }
     }
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
-        searchTask?.cancel(true)
+        searchCall?.cancel()
+        searchCall = null
         executor.shutdownNow()
         super.onDestroy()
     }

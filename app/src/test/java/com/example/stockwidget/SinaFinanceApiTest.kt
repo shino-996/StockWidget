@@ -53,9 +53,68 @@ class SinaFinanceApiTest {
         )
     }
 
-    @Test fun exchangeRateAliases() {
-        assertEquals(5, SinaFinanceApi.exchangeRates("汇率").size)
-        assertEquals("JPY/CNY", SinaFinanceApi.exchangeRates("日圆").single().symbol)
+    @Test fun searchRequestsIncludeUsStocksAndNormalizeHongKongSuffix() {
+        fun url(text: String) = SinaFinanceApi.searchUrl(MarketSearch.parse(text) as SearchQuery.Remote)
+        assertTrue(url("AAPL").endsWith("type=11,12,31,41&key=AAPL"))
+        assertTrue(url("苹果").endsWith("key=%E8%8B%B9%E6%9E%9C"))
+        assertTrue(url("700.hk").endsWith("type=31&key=00700"))
+        assertEquals(url("700.hk"), url("0700.HK"))
+        assertTrue(url("usd").endsWith("type=11,12,31,41,71&key=USD"))
+    }
+
+    @Test fun mixedMarketSearchNormalizesAndDeduplicatesUsTickers() {
+        val body = """var suggestvalue="苹果,41,aapl,aapl,苹果;AAPL,41,AAPL,gb_AAPL,苹果;英伟达,41,nvda,nvda,英伟达;安培龙,11,301413,sz301413,安培龙;";"""
+        assertEquals(
+            listOf(
+                SearchResult("AAPL", "苹果", "美股"),
+                SearchResult("NVDA", "英伟达", "美股"),
+                SearchResult("301413", "安培龙", "深A")
+            ),
+            SinaFinanceApi.parseSuggestions(body)
+        )
+    }
+
+    @Test fun exactTickerOrNameComesBeforeFuzzyMatches() {
+        val body = """var suggestvalue="AAPLU,41,aaplu,aaplu,AAPLU;苹果,41,aapl,aapl,苹果;AAPX,41,aapx,aapx,苹果ETF;";"""
+        for (query in listOf("aApL", "苹果")) {
+            val result = SinaFinanceApi.searchOutcome(SearchQuery.Suggestions(query), body) as SearchOutcome.Success
+            assertEquals(listOf("AAPL", "AAPLU", "AAPX"), result.results.map { it.symbol })
+        }
+    }
+
+    @Test fun tickerPrefixesAreNotExchangesAndClassSharesRoundTrip() {
+        assertEquals("gb_shop", SinaFinanceApi.toSinaCode("SHOP"))
+        assertEquals("gb_sz", SinaFinanceApi.toSinaCode("SZ"))
+        val body = """var suggestvalue="BRK.B,41,brk.b,brk.b,伯克希尔B;";"""
+        val symbol = SinaFinanceApi.parseSuggestions(body).single().symbol
+        assertEquals("BRK.B", symbol)
+        assertEquals("gb_brk\$b", SinaFinanceApi.toSinaCode(symbol))
+        val fields = MutableList(27) { "" }
+        fields[0] = "伯克希尔B"
+        fields[1] = "505"
+        fields[26] = "500"
+        val response = "var hq_str_gb_brk\$b=\"${fields.joinToString(",")}\";"
+        val quote = SinaFinanceApi.parseQuotes(listOf(symbol), response)[symbol]
+        assertEquals("505.0000", quote?.price)
+        assertEquals("+1.00%", quote?.change)
+    }
+
+    @Test fun sameDigitsOnDifferentExchangesKeepDistinctQuoteCodes() {
+        val body = """var suggestvalue="sh000001,11,000001,sh000001,上证指数;sz000001,11,000001,sz000001,平安银行;";"""
+        val result = SinaFinanceApi.searchOutcome(SearchQuery.Suggestions("000001"), body) as SearchOutcome.Success
+        assertEquals(listOf("平安银行", "上证指数"), result.results.map { it.name })
+        assertEquals(listOf("sz000001", "sh000001"), result.results.map { SinaFinanceApi.toSinaCode(it.symbol) })
+    }
+
+    @Test fun malformedSuggestionsCannotBecomeQuoteRequests() {
+        val body = """var suggestvalue="X,41,x,123,X;X,41,x,x&y,X;X,41,x,x/y,X;X,11,x,shop,X;X,31,x,xx,X;X,99,x,tsla,X;bad;";"""
+        assertTrue(SinaFinanceApi.parseSuggestions(body).isEmpty())
+    }
+
+    @Test fun smallExchangeRatesDoNotRoundToZero() {
+        val body = """var hq_str_fx_svndusd="17:40:50,0.0000383951,0.0000383951,0.0000383951";"""
+        val quote = SinaFinanceApi.parseQuotes(listOf("VND/USD"), body).getValue("VND/USD")
+        assertEquals("0.00003840", quote.price)
     }
 
     @Test fun currencyPairDetection() {

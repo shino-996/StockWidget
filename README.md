@@ -13,14 +13,31 @@
 
 应用和小组件默认跟随系统深浅色。手动切换应用顶部的「深色」开关后，会记住这次选择。更新时间按手机的 12 / 24 小时制显示。
 
-## 可以搜索什么？
+## 搜索指南
 
-| 类型 | 搜索方式 |
-| --- | --- |
-| 沪深 A 股、港股 | 输入名称或代码，例如 `腾讯控股` 或 `600519` |
-| 人民币汇率 | 输入 `汇率` 查看港币、日元、美元、欧元和英镑兑人民币的汇率，也可以输入 `日元` 或 `JPY` 等关键词 |
+股票和外汇共用一个搜索框，无需切换市场。输入 `USD` 时，代码完全匹配的美股会排在美元相关汇率之前。
 
-默认列表中的美股可以显示行情，但目前不支持美股搜索。删除后无法通过搜索重新添加。
+### 股票
+
+输入股票名称或代码，代码不区分大小写。完全匹配的结果优先显示。
+
+| 市场 | 名称示例 | 代码示例 |
+| --- | --- | --- |
+| 沪深 A 股 | `贵州茅台`、`平安银行` | `600519`、`000001` |
+| 港股 | `腾讯控股` | `0700.HK` |
+| 美股 | `苹果`、`英伟达`、`伯克希尔B` | `AAPL`、`NVDA`、`BRK.B` |
+
+### 外汇
+
+| 查询方式 | 输入示例 | 搜索结果 |
+| --- | --- | --- |
+| 浏览常用汇率 | `汇率`、`外汇` | 常用货币对列表 |
+| 按币种查找 | `美元`、`JPY`、`离岸人民币` | 包含该币种的货币对 |
+| 指定兑换方向 | `USD/JPY`、`USDJPY`、`美元兑日元` | 仅显示美元兑日元 |
+
+`USD/JPY` 表示 1 美元可兑换多少日元，反向请搜 `JPY/USD`。两个方向分别查询，不用倒数估算。
+
+常用货币对可离线搜索，其他组合需在线确认该方向有报价。更新行情需要网络。
 
 ## 刷新与缓存
 
@@ -51,6 +68,7 @@ Windows 下使用 `gradlew.bat`。调试包位于 `app/build/outputs/apk/debug/a
 
 - [MainActivity.kt](app/src/main/java/com/example/stockwidget/MainActivity.kt)：搜索、自选管理和深色模式切换。
 - [MyWidget.kt](app/src/main/java/com/example/stockwidget/MyWidget.kt)：小组件渲染、点击事件和刷新调度。
+- [MarketSearch.kt](app/src/main/java/com/example/stockwidget/MarketSearch.kt)：识别搜索词、匹配货币对、合并和排序结果。
 - [SinaFinanceApi.kt](app/src/main/java/com/example/stockwidget/SinaFinanceApi.kt)：搜索与行情请求、数据解析。
 - [StockFormatting.kt](app/src/main/java/com/example/stockwidget/StockFormatting.kt) 和 [StockPreferences.kt](app/src/main/java/com/example/stockwidget/StockPreferences.kt)：显示格式、偏好设置与行情缓存。
 - [界面布局](app/src/main/res/layout/) · [单元测试](app/src/test/java/com/example/stockwidget/)
