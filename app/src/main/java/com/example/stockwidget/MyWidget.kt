@@ -60,6 +60,34 @@ class MyWidget : AppWidgetProvider() {
         }
 
         fun refresh(context: Context) = context.sendBroadcast(refreshIntent(context))
+
+        private fun alarmPendingIntent(context: Context): PendingIntent = pending(context, 0)
+
+        private fun scheduleAlarm(context: Context) {
+            val alarmManager = context.getSystemService(AlarmManager::class.java)
+            val pendingIntent = alarmPendingIntent(context)
+            alarmManager.cancel(pendingIntent)
+            // 使用可在 Doze 中触发的唤醒型非精确闹钟，每次触发后重新安排下一次。
+            alarmManager.setAndAllowWhileIdle(
+                AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                SystemClock.elapsedRealtime() + INTERVAL,
+                pendingIntent
+            )
+        }
+
+        /**
+         * 确保当前仍有桌面小组件时存在下一次刷新调度。
+         * 覆盖安装、重启或重新打开 App 后都会恢复被系统清除的闹钟。
+         */
+        fun ensureScheduled(context: Context) {
+            val ids = AppWidgetManager.getInstance(context)
+                .getAppWidgetIds(ComponentName(context, MyWidget::class.java))
+            if (ids.isEmpty()) {
+                context.getSystemService(AlarmManager::class.java).cancel(alarmPendingIntent(context))
+            } else {
+                scheduleAlarm(context)
+            }
+        }
     }
 
     private data class WidgetPalette(
@@ -74,19 +102,25 @@ class MyWidget : AppWidgetProvider() {
     )
 
     override fun onEnabled(context: Context) {
-        context.getSystemService(AlarmManager::class.java).setInexactRepeating(
-            AlarmManager.ELAPSED_REALTIME,
-            SystemClock.elapsedRealtime() + INTERVAL,
-            INTERVAL,
-            pending(context, 0)
-        )
+        scheduleAlarm(context)
     }
 
     override fun onDisabled(context: Context) {
-        context.getSystemService(AlarmManager::class.java).cancel(pending(context, 0))
+        context.getSystemService(AlarmManager::class.java).cancel(alarmPendingIntent(context))
     }
 
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED ||
+            intent.action == Intent.ACTION_MY_PACKAGE_REPLACED
+        ) {
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(ComponentName(context, MyWidget::class.java))
+            if (ids.isNotEmpty()) {
+                scheduleAlarm(context)
+                onUpdate(context, manager, ids)
+            }
+            return
+        }
         when (intent.action) {
             MANUAL_REFRESH -> {
                 val now = SystemClock.elapsedRealtime()
@@ -105,6 +139,8 @@ class MyWidget : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         if (ids.isEmpty()) return
+        // 无论是首次添加、系统更新还是手动刷新，都保证下一次周期刷新已安排。
+        scheduleAlarm(context)
         val result = goAsync()
         val appContext = context.applicationContext
         refreshExecutor.execute {

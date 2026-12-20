@@ -80,6 +80,8 @@ class MainActivity : AppCompatActivity() {
         updateSelectedSummary()
         fetchSelectedQuotes(symbols)
         MyWidget.refresh(this)
+        // 即使用户此前强行停止过 App，重新打开后也恢复小组件的周期刷新。
+        MyWidget.ensureScheduled(this)
     }
 
     private fun applyThemeMode(mode: Boolean?) {
