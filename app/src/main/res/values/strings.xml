@@ -1,0 +1,35 @@
+<resources>
+    <string name="app_name">行情小组件</string>
+    <string name="dark_mode">深色</string>
+    <string name="dark_mode_description">切换深色模式</string>
+    <string name="selected_stocks">自选股票</string>
+    <string name="selected_count">%1$d/%2$d</string>
+    <string name="selected_hint">拖动右侧手柄调整小组件显示顺序</string>
+    <string name="empty_selected">暂无自选股票，在下方搜索添加</string>
+    <string name="add_stock">添加股票</string>
+    <string name="search_hint">输入股票名称或代码</string>
+    <string name="clear_search">清空搜索</string>
+    <string name="search_results">搜索结果</string>
+    <string name="search_results_count">%1$d 条</string>
+    <string name="searching">正在搜索…</string>
+    <string name="no_search_results">未找到相关股票或汇率，换个关键词试试</string>
+    <string name="search_failed_retry">搜索失败，点击重试</string>
+    <string name="add">添加</string>
+    <string name="added">已添加</string>
+    <string name="list_full">已满</string>
+    <string name="remove_stock">删除</string>
+    <string name="drag_to_reorder">拖动调整顺序</string>
+    <string name="stock_name">股票名称</string>
+    <string name="stock_price">最新价格</string>
+    <string name="stock_change">涨跌幅</string>
+    <string name="exchange_label">外汇</string>
+    <string name="widget_description">2×2 显示最多三只自选股票行情</string>
+    <string name="widget_refresh">刷新行情</string>
+    <string name="widget_empty">尚未添加自选\n点击打开 App</string>
+    <string name="widget_open_app">打开行情小组件</string>
+    <string name="widget_updating">正在更新…</string>
+    <string name="widget_partial">部分更新</string>
+    <string name="widget_update_failed">更新失败</string>
+    <string name="widget_updated">%1$s 更新</string>
+    <string name="widget_cache">缓存 %1$s</string>
+</resources>

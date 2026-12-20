@@ -1,0 +1,15 @@
+<resources>
+    <color name="color_accent">#0a84ff</color>
+    <color name="color_page_bg">#000000</color>
+    <color name="color_surface">#1c1c1e</color>
+    <color name="color_text_primary">#ffffff</color>
+    <color name="color_text_secondary">#a1a1a6</color>
+    <color name="color_text_hint">#8e8e93</color>
+    <color name="color_divider">#38383a</color>
+
+    <color name="stock_up">#ff6961</color>
+    <color name="stock_down">#30d158</color>
+    <color name="stock_flat">#b0b0b5</color>
+    <color name="stock_up_bg">#3d1a1a</color>
+    <color name="stock_down_bg">#1a3d2b</color>
+</resources>

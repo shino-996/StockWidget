@@ -1,0 +1,32 @@
+<resources>
+    <color name="white">#ffffffff</color>
+    <color name="black">#ff000000</color>
+
+    <color name="color_accent">#007aff</color>
+    <color name="color_page_bg">#f2f2f7</color>
+    <color name="color_surface">#ffffff</color>
+    <color name="color_text_primary">#1c1c1e</color>
+    <color name="color_text_secondary">#636366</color>
+    <color name="color_text_hint">#8e8e93</color>
+    <color name="color_divider">#e5e5ea</color>
+
+    <color name="stock_up">#c62828</color>
+    <color name="stock_down">#167d32</color>
+    <color name="stock_flat">#636366</color>
+    <color name="stock_up_bg">#fde8e8</color>
+    <color name="stock_down_bg">#e7f4eb</color>
+
+    <color name="widget_bg">#1c1c1e</color>
+    <color name="quote_up_light">#c62828</color>
+    <color name="quote_down_light">#167d32</color>
+    <color name="quote_flat_light">#636366</color>
+    <color name="quote_up_dark">#ff6961</color>
+    <color name="quote_down_dark">#30d158</color>
+    <color name="quote_flat_dark">#b0b0b5</color>
+    <color name="widget_text_primary_light">#1c1c1e</color>
+    <color name="widget_text_primary_dark">#ffffff</color>
+    <color name="widget_text_secondary_light">#636366</color>
+    <color name="widget_text_secondary_dark">#a1a1a6</color>
+    <color name="widget_divider_light">#1f000000</color>
+    <color name="widget_divider_dark">#33ffffff</color>
+</resources>
