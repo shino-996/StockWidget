@@ -1,31 +1,56 @@
 # StockWidget · 行情小组件
 
-StockWidget（行情小组件）是一个 Android 行情桌面小组件与自选管理应用，支持最多三只自选股票、实时搜索、本地缓存和定时刷新。
+在 Android 桌面上用一个 **2×2 小组件**查看最多三项自选股票或汇率的最新价格、涨跌幅和更新时间。支持 Android 15（API 35）及以上版本。
 
-## 构建
+![深色模式下的行情小组件，展示美团、腾讯控股和日元兑人民币汇率](app/src/main/res/drawable-nodpi/widget_preview.png)
 
-Android Studio 打开此目录，使用内置 JDK 和 Android SDK 36。最低 Android 15（API 35）。命令行示例：
+## 快速上手
+
+1. [构建并安装应用](#从源码构建)，长按桌面空白处，从小组件列表添加 **行情小组件**。
+2. 点击小组件主体打开自选列表。首次使用时，列表中已有 `AAPL`、`NVDA` 和 `0700.HK`。先删除一项，即可搜索并添加新的自选。
+3. 拖动自选右侧的手柄调整显示顺序。只保留一两项时，小组件会隐藏空行。
+4. 点击小组件右上角的刷新按钮，立即请求最新行情。
+
+应用和小组件默认跟随系统深浅色。手动切换应用顶部的「深色」开关后，会记住这次选择。更新时间按手机的 12 / 24 小时制显示。
+
+## 可以搜索什么？
+
+| 类型 | 搜索方式 |
+| --- | --- |
+| 沪深 A 股、港股 | 输入名称或代码，例如 `腾讯控股` 或 `600519` |
+| 人民币汇率 | 输入 `汇率` 查看港币、日元、美元、欧元和英镑兑人民币的汇率，也可以输入 `日元` 或 `JPY` 等关键词 |
+
+默认列表中的美股可以显示行情，但目前不支持美股搜索。删除后无法通过搜索重新添加。
+
+## 刷新与缓存
+
+- **自动刷新**：每次刷新后约 30 分钟再次请求行情。系统省电策略可能推迟执行，实际间隔并不固定。
+- **网络异常**：未获取到新行情的条目会优先显示本地缓存。看到「部分更新」或「缓存」时，请注意部分价格可能不是最新值。
+- **刷新停止**：如果曾在系统设置中强行停止应用，请重新打开应用或重新添加小组件。若仍无法自动刷新，请检查系统是否允许后台活动和自启动。
+
+搜索和行情数据来自新浪财经，可能存在延迟或缺失，仅供参考。
+
+## 从源码构建
+
+安装 Android Studio 和 Android SDK Platform 36，然后克隆仓库：
 
 ```sh
-export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
-export ANDROID_HOME="$HOME/Library/Android/sdk"
+git clone https://github.com/shino-996/StockWidget.git
+cd StockWidget
+```
+
+用 Android Studio 打开项目根目录，等待 Gradle 同步完成，选择 `app` 运行到设备。也可以配置好 `JAVA_HOME` 和 `ANDROID_HOME` 后，在项目根目录构建调试包并运行单元测试：
+
+```sh
 ./gradlew :app:assembleDebug :app:testDebugUnitTest
 ```
 
-输出：`app/build/outputs/apk/debug/app-debug.apk`。安装后从桌面小组件列表添加 **行情小组件**。实机需核对：首次加载、增删与拖动、浅色/深色切换、手动刷新、断网缓存、息屏后自动刷新。半小时为非精确间隔，受系统省电策略影响。
+Windows 下使用 `gradlew.bat`。调试包位于 `app/build/outputs/apk/debug/app-debug.apk`，连接设备后可执行 `./gradlew :app:installDebug` 安装。
 
-## 调试入口
+## 代码导航
 
-- 在 Android Studio 打开 `StockWidget/` 根目录，选择 `app` 运行配置，应用 ID 为 `com.example.stockwidget`。
-- `app/src/main/java/com/example/stockwidget/`：`MainActivity.kt` 管理自选、搜索与颜色模式，`MyWidget.kt` 负责桌面展示和定时刷新，`SinaFinanceApi.kt` 请求并解析行情，`StockFormatting.kt` 处理名称、涨跌方向和时间显示，`StockPreferences.kt` 保存设置和缓存。
-- 界面布局：`app/src/main/res/layout/activity_main.xml` 和 `widget_layout.xml`。测试：`app/src/test/java/com/example/stockwidget/`。
-- 颜色模式：从未手动切换时跟随系统深浅色；操作主界面顶部开关后，以用户最后一次显式选择为准。
-- 小组件以 2×2 为主场景：只显示 1–2 只股票时隐藏空行；全角名称规范化并自适应字号；外汇不重复显示代码；零涨跌使用中性灰色；刷新时间遵循手机设置的 12/24 小时制（12 小时制使用 AM/PM，24 小时制使用 HH:mm）；点击组件主体打开主界面，点击右上角按钮刷新。
-
-## 功能说明
-
-- 最多三条自选，支持沪深、港股和五种外汇搜索；默认自选为 `AAPL`、`NVDA`、`0700.HK`。
-- 行情来自新浪财经接口，港股按最新成交价和昨收计算涨跌幅；行情提供方可能延迟或改变字段。
-- 刷新时优先请求最新行情，失败或部分失败时使用本地缓存并在组件中提示状态。
-- 支持桌面 2×2 小组件、手动刷新、点击打开主界面以及定时刷新。
-- 自动刷新使用唤醒型非精确闹钟，并在每次刷新、系统更新、开机或重新打开 App 后自动安排下一次；若被系统“强行停止”，需重新打开 App 或重新添加小组件恢复。部分厂商系统建议在电池管理中允许后台活动并开启自启动。
+- [MainActivity.kt](app/src/main/java/com/example/stockwidget/MainActivity.kt)：搜索、自选管理和深色模式切换。
+- [MyWidget.kt](app/src/main/java/com/example/stockwidget/MyWidget.kt)：小组件渲染、点击事件和刷新调度。
+- [SinaFinanceApi.kt](app/src/main/java/com/example/stockwidget/SinaFinanceApi.kt)：搜索与行情请求、数据解析。
+- [StockFormatting.kt](app/src/main/java/com/example/stockwidget/StockFormatting.kt) 和 [StockPreferences.kt](app/src/main/java/com/example/stockwidget/StockPreferences.kt)：显示格式、偏好设置与行情缓存。
+- [界面布局](app/src/main/res/layout/) · [单元测试](app/src/test/java/com/example/stockwidget/)
